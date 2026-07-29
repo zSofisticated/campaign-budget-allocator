@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Campaign Budget Allocator — Reach / Depth / Duration Model</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2e38;
+    --text: #e8e9ec;
+    --muted: #9aa0ab;
+    --accent: #4f8cff;
+    --accent-2: #7fd4a5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 32px 16px 64px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 { font-size: 22px; margin-bottom: 4px; }
+  .sub { color: var(--muted); margin-bottom: 28px; font-size: 14px; }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+  input[type=number], input[type=text] {
+    background: #0d0f13; border: 1px solid var(--border); border-radius: 6px;
+    color: var(--text); padding: 8px 10px; font-size: 14px; width: 100%;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  td input { padding: 5px 6px; font-size: 13px; }
+  .col-small { width: 70px; }
+  .btn {
+    background: var(--accent); color: white; border: none; border-radius: 6px;
+    padding: 10px 18px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .btn.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { width: 170px; font-size: 13px; flex-shrink: 0; }
+  .bar-track { flex: 1; background: #0d0f13; border-radius: 4px; overflow: hidden; height: 22px; border: 1px solid var(--border); }
+  .bar-fill { background: linear-gradient(90deg, var(--accent), var(--accent-2)); height: 100%; }
+  .bar-value { width: 130px; text-align: right; font-size: 13px; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .total-line { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; display: flex; justify-content: space-between; }
+  .weights { display: flex; gap: 24px; flex-wrap: wrap; }
+  .weight-item { flex: 1; min-width: 140px; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 30px; text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Campaign Budget Allocator</h1>
+  <div class="sub">Reach / Depth / Duration model — split a fixed budget across channels based on how each one earns its keep, not just historical habit.</div>
+
+  <div class="panel">
+    <div class="row">
+      <div style="min-width:180px;">
+        <label>Total Budget</label>
+        <input type="number" id="totalBudget" value="8000" step="500">
+      </div>
+      <div style="min-width:120px;">
+        <label>Currency</label>
+        <input type="text" id="currency" value="EUR">
+      </div>
+    </div>
+
+    <div class="weights">
+      <div class="weight-item">
+        <label>Reach weight</label>
+        <input type="number" id="wReach" value="1" step="0.1" min="0">
+      </div>
+      <div class="weight-item">
+        <label>Depth weight</label>
+        <input type="number" id="wDepth" value="1" step="0.1" min="0">
+      </div>
+      <div class="weight-item">
+        <label>Duration weight</label>
+        <input type="number" id="wDuration" value="1" step="0.1" min="0">
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <table id="channelTable">
+      <thead>
+        <tr>
+          <th>Channel</th>
+          <th class="col-small">Reach (1-5)</th>
+          <th class="col-small">Depth (1-5)</th>
+          <th class="col-small">Duration (1-5)</th>
+          <th class="col-small">Min €</th>
+          <th class="col-small">Max €</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="channelBody"></tbody>
+    </table>
+    <div class="btn-row">
+      <button class="btn secondary" onclick="addRow()">+ Add channel</button>
+      <button class="btn" onclick="calculate()">Calculate allocation</button>
+    </div>
+  </div>
+
+  <div class="panel" id="resultsPanel" style="display:none;">
+    <div id="bars"></div>
+    <div class="total-line">
+      <span>Total allocated</span>
+      <strong id="totalAllocated"></strong>
+    </div>
+  </div>
+
+  <footer>Reach / Depth / Duration budget model — demo build for client discovery calls.</footer>
+</div>
+
+<script>
+const defaultChannels = [
+  { name: "Partner & Vendor Referral Network", reach: 3, depth: 5, duration: 5, min: "", max: "" },
+  { name: "LinkedIn Organic + Direct Outreach", reach: 3, depth: 4, duration: 3, min: "", max: "" },
+  { name: "Case Studies & Client Proof", reach: 2, depth: 5, duration: 5, min: "", max: "" },
+  { name: "Vendor Marketplace / Directory Listings", reach: 4, depth: 3, duration: 4, min: "", max: "" },
+  { name: "Small-Scale Webinars / Micro-Events", reach: 2, depth: 4, duration: 2, min: "", max: "" },
+  { name: "Google Search (Niche Keywords)", reach: 3, depth: 3, duration: 3, min: "", max: "" },
+];
+
+function fieldCell(value, cls, id) {
+  return `<input type="number" class="${cls}" value="${value}" id="${id}">`;
+}
+
+function addRow(data) {
+  data = data || { name: "New Channel", reach: 3, depth: 3, duration: 3, min: "", max: "" };
+  const tbody = document.getElementById("channelBody");
+  const idx = tbody.children.length;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td><input type="text" id="name-${idx}" value="${data.name}"></td>
+    <td>${fieldCell(data.reach, "col-small", "reach-" + idx)}</td>
+    <td>${fieldCell(data.depth, "col-small", "depth-" + idx)}</td>
+    <td>${fieldCell(data.duration, "col-small", "duration-" + idx)}</td>
+    <td>${fieldCell(data.min, "col-small", "min-" + idx)}</td>
+    <td>${fieldCell(data.max, "col-small", "max-" + idx)}</td>
+    <td><button class="btn secondary" onclick="this.closest('tr').remove()">✕</button></td>
+  `;
+  tbody.appendChild(tr);
+}
+
+defaultChannels.forEach(addRow);
+
+function readChannels() {
+  const tbody = document.getElementById("channelBody");
+  const rows = Array.from(tbody.children);
+  return rows.map((_, idx) => {
+    const minVal = document.getElementById("min-" + idx).value;
+    const maxVal = document.getElementById("max-" + idx).value;
+    return {
+      name: document.getElementById("name-" + idx).value || `Channel ${idx + 1}`,
+      reach: parseFloat(document.getElementById("reach-" + idx).value) || 0,
+      depth: parseFloat(document.getElementById("depth-" + idx).value) || 0,
+      duration: parseFloat(document.getElementById("duration-" + idx).value) || 0,
+      min_spend: minVal === "" ? 0 : parseFloat(minVal),
+      max_spend: maxVal === "" ? null : parseFloat(maxVal),
+    };
+  });
+}
+
+// Mirrors allocator/core.py: iterative water-filling against min/max constraints.
+function allocateBudget(totalBudget, channels, weights, iterations = 5) {
+  const wTotal = weights.reach + weights.depth + weights.duration;
+  const w = {
+    reach: weights.reach / wTotal,
+    depth: weights.depth / wTotal,
+    duration: weights.duration / wTotal,
+  };
+  const scores = {};
+  channels.forEach(c => {
+    scores[c.name] = c.reach * w.reach + c.depth * w.depth + c.duration * w.duration;
+  });
+
+  let remaining = totalBudget;
+  let free = channels.slice();
+  const locked = {};
+
+  for (let iter = 0; iter < iterations; iter++) {
+    if (free.length === 0) break;
+    const freeScoreTotal = free.reduce((s, c) => s + scores[c.name], 0);
+    if (freeScoreTotal <= 0) break;
+
+    const proposed = {};
+    free.forEach(c => { proposed[c.name] = remaining * (scores[c.name] / freeScoreTotal); });
+
+    const newlyLocked = [];
+    free.forEach(c => {
+      const amt = proposed[c.name];
+      if (amt < c.min_spend) {
+        locked[c.name] = c.min_spend;
+        remaining -= c.min_spend;
+        newlyLocked.push(c);
+      } else if (c.max_spend !== null && amt > c.max_spend) {
+        locked[c.name] = c.max_spend;
+        remaining -= c.max_spend;
+        newlyLocked.push(c);
+      }
+    });
+
+    if (newlyLocked.length === 0) {
+      free.forEach(c => { locked[c.name] = proposed[c.name]; });
+      free = [];
+      break;
+    }
+    free = free.filter(c => !newlyLocked.includes(c));
+  }
+
+  if (free.length > 0) {
+    const share = remaining / free.length;
+    free.forEach(c => { locked[c.name] = share; });
+  }
+
+  return channels.map(c => ({
+    channel: c.name,
+    score: scores[c.name],
+    budget: locked[c.name] || 0,
+    share: totalBudget ? (locked[c.name] || 0) / totalBudget : 0,
+  }));
+}
+
+function calculate() {
+  const totalBudget = parseFloat(document.getElementById("totalBudget").value) || 0;
+  const currency = document.getElementById("currency").value || "EUR";
+  const weights = {
+    reach: parseFloat(document.getElementById("wReach").value) || 0,
+    depth: parseFloat(document.getElementById("wDepth").value) || 0,
+    duration: parseFloat(document.getElementById("wDuration").value) || 0,
+  };
+  const channels = readChannels();
+  const results = allocateBudget(totalBudget, channels, weights);
+
+  const barsEl = document.getElementById("bars");
+  barsEl.innerHTML = "";
+  const maxShare = Math.max(...results.map(r => r.share), 0.0001);
+  results.forEach(r => {
+    const row = document.createElement("div");
+    row.className = "bar-row";
+    row.innerHTML = `
+      <div class="bar-label">${r.channel}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${(r.share / maxShare) * 100}%"></div></div>
+      <div class="bar-value">${(r.share * 100).toFixed(1)}% · ${r.budget.toLocaleString(undefined, {maximumFractionDigits: 0})} ${currency}</div>
+    `;
+    barsEl.appendChild(row);
+  });
+
+  document.getElementById("totalAllocated").textContent =
+    results.reduce((s, r) => s + r.budget, 0).toLocaleString(undefined, {maximumFractionDigits: 0}) + " " + currency;
+  document.getElementById("resultsPanel").style.display = "block";
+}
+
+calculate();
+</script>
+</body>
+</html>
