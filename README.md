@@ -2,7 +2,7 @@
 
 A small, fast, instantly-demoable tool that splits a fixed marketing budget across channels using a **Reach / Depth / Duration (RDD)** scoring model — built specifically for **small B2B implementation companies** (software/ERP/CRM implementation partners, boutique technical consultancies) working with tight budgets, typically under €10K.
 
-Used as a per-client deliverable in B2B marketing and growth consulting engagements: hand a prospect or client the spreadsheet, or walk them through the live web demo, and let the model show *why* a budget should be split the way it's split — not just hand down a fixed percentage.
+Built to be shared: hand a team, partner or client the spreadsheet, or walk them through the live web demo, and let the model show *why* a budget should be split the way it's split — not just hand down a fixed percentage.
 
 ## The framework
 
@@ -55,7 +55,7 @@ campaign-budget-allocator/
 - **"How to Use" tab** — explains the framework, why these six channels, and a step-by-step for adapting it to a specific client.
 - **"Budget Allocator" tab** — the working tool. Yellow cells are the only ones to edit: total budget, weights, channel scores, and optional min/max guardrails. A check row under the total flags immediately if a manual override no longer adds up to the total budget.
 
-**Workflow:** duplicate this file per client engagement, rename it, and re-score the channels for that client's actual situation before sharing.
+**Workflow:** duplicate this file per company, rename it, and re-score the channels for that client's actual situation before sharing.
 
 ## Quick start — CLI (optional, for your own tooling)
 
@@ -96,3 +96,10 @@ pytest tests/
 ## License
 
 MIT — see `LICENSE`.
+
+---
+
+## About
+
+Built by **Zsofia Raffa** — GTM and AI growth expert with 15+ years of B2B marketing experience across EMEA.
+[zsofisticated.com](https://zsofisticated.com) · [LinkedIn](https://www.linkedin.com/in/zsofia-raffa)
