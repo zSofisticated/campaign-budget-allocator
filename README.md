@@ -2,6 +2,8 @@
 
 A small, fast, instantly-demoable tool that splits a fixed marketing budget across channels using a **Reach / Depth / Duration (RDD)** scoring model — built specifically for **small B2B implementation companies** (software/ERP/CRM implementation partners, boutique technical consultancies) working with tight budgets, typically under €10K.
 
+**Live demo:** [zsofisticated.github.io/campaign-budget-allocator/web](https://zsofisticated.github.io/campaign-budget-allocator/web/)
+
 Built to be shared: hand a team, partner or client the spreadsheet, or walk them through the live web demo, and let the model show *why* a budget should be split the way it's split — not just hand down a fixed percentage.
 
 ## The framework
